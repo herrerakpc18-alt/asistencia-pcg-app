@@ -1,1770 +1,272 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e40af" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Asistencia PCG" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <title>Control de Asistencia · App Móvil</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    // Configura manifest y Service Worker en memoria para instalar en Android/iOS o empaquetar como APK (TWA)
-    (function setupDynamicManifest() {
-      try {
-        const iconSvg = encodeURIComponent(
-          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
-            <rect width="192" height="192" rx="44" fill="#1e40af"/>
-            <circle cx="96" cy="72" r="28" fill="#ffffff"/>
-            <path d="M44 152c0-28 23-44 52-44s52 16 52 44" fill="#ffffff"/>
-            <circle cx="144" cy="48" r="18" fill="#10b981"/>
-            <path d="M137 48l5 5 9-10" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>`
-        );
-        const manifest = {
-          name: 'Control de Asistencia Operativo',
-          short_name: 'Asistencia PCG',
-          description: 'Registro de asistencia móvil con validación facial en segundo plano.',
-          start_url: './',
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#f1f5f9',
-          theme_color: '#1e40af',
-          icons: [
-            {
-              src: `data:image/svg+xml,${iconSvg}`,
-              sizes: '192x192',
-              type: 'image/svg+xml',
-              purpose: 'any maskable',
-            },
-          ],
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(blob);
-        const linkEl = document.createElement('link');
-        linkEl.rel = 'manifest';
-        linkEl.href = manifestUrl;
-        document.head.appendChild(linkEl);
-
-        if ('serviceWorker' in navigator) {
-          const swCode = `
-            const CACHE_NAME = 'asistencia-pcg-v1';
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              if (event.request.method !== 'GET') return;
-              event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl, { scope: './' }).catch((err) => {
-            console.warn('Service Worker no disponible en este contexto:', err);
-          });
-        }
-
-        const appleIcon = document.createElement('link');
-        appleIcon.rel = 'apple-touch-icon';
-        appleIcon.href = `data:image/svg+xml,${iconSvg}`;
-        document.head.appendChild(appleIcon);
-      } catch (e) {
-        console.warn('Error inicializando manifest:', e);
-      }
-    })();
-  </script>
-  <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-      overscroll-behavior-y: contain;
-    }
-    .safe-top {
-      padding-top: max(0.85rem, env(safe-area-inset-top));
-    }
-    .safe-bottom {
-      padding-bottom: max(1rem, env(safe-area-inset-bottom));
-    }
-    .touch-control {
-      min-height: 48px;
-    }
-    .app-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 1.25rem;
-      box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08);
-    }
-    #toast-container {
-      position: fixed;
-      bottom: max(1.1rem, env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 90;
-      width: min(92vw, 440px);
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      pointer-events: none;
-    }
-    .toast-item {
-      pointer-events: auto;
-      border-radius: 0.9rem;
-      padding: 0.75rem 1rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #ffffff;
-      box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.35);
-      animation: toastSlideUp 0.22s ease-out;
-    }
-    @keyframes toastSlideUp {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AEGIS PCG · Control de asistencia con reconocimiento facial y geocercas</title>
+<meta name="description" content="AEGIS PCG verifica quién está, dónde y cuándo: reconocimiento facial, prueba de vida, geocercas y tablero de cobertura en tiempo real para operaciones de seguridad." />
+<meta property="og:title" content="AEGIS PCG · Control Operativo de Asistencia" />
+<meta property="og:description" content="Sabe quién está, dónde y cuándo. Evidencia verificable en cada turno." />
+<meta property="og:image" content="assets/img/og-image.png" />
+<link rel="icon" type="image/png" href="assets/img/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/aegis.css" />
+<style>.mod{position:relative;cursor:pointer;display:block}.mod input{position:absolute;top:1.1rem;right:1.1rem;width:20px;height:20px;accent-color:var(--blue-500)}.mod:has(input:checked){border-color:var(--cyan-400);background:linear-gradient(180deg,#14275a,var(--surface))}.mod.soon .pill{margin-bottom:.6rem}</style>
 </head>
-<body class="safe-bottom">
-  <!-- Encabezado tipo App Móvil -->
-  <header class="sticky top-0 z-30 bg-blue-800 text-white safe-top shadow-md">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-extrabold text-sm shrink-0">
-          CA
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Control de Asistencia</h1>
-            <span id="sync-badge" class="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2 py-0.5 text-[11px] font-semibold text-emerald-100 shrink-0">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-              Supabase
-            </span>
-          </div>
-          <p class="text-[11px] sm:text-xs text-blue-100 truncate">App operativa móvil · Validación facial automática</p>
-        </div>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a href="#inicio"><img class="logo" src="assets/img/logo-horizontal.png" alt="AEGIS Consultoría y Seguridad" /></a>
+    <ul>
+      <li><a href="#problema">El problema</a></li>
+      <li><a href="#solucion">Solución</a></li>
+      <li><a href="#modulos">Módulos</a></li>
+      <li><a href="#tablero">Tablero</a></li>
+      <li><a href="#implementacion">Implementación</a></li>
+      <li><a href="#roi">Calculadora</a></li>
+      <li><a href="#planes">Planes</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+    <span style="display:flex;gap:.5rem"><a class="btn btn-ghost" href="app/index.html">Acceder</a><a class="btn btn-primary" href="#contacto">Solicitar demo</a></span>
+  </div>
+</header>
+
+<main id="inicio">
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Control Operativo PCG</span>
+      <h1>Sabe <span class="grad-text">quién está</span>, dónde está y a qué hora. Con evidencia.</h1>
+      <p class="lead">AEGIS PCG convierte el pase de lista en un registro verificable: reconocimiento facial, prueba de vida y geocerca en cada servicio, con un tablero que te muestra la cobertura en tiempo real.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#contacto">Agenda una demostración →</a>
+        <a class="btn btn-ghost" href="presentacion-ventas.html">Ver presentación</a>
       </div>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          id="btn-install-app"
-          class="hidden items-center gap-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white px-2.5 py-2 text-xs font-bold shadow transition"
-        >
-          <span>Instalar</span>
-        </button>
-
-        <button
-          type="button"
-          id="btn-role-toggle"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-2 text-xs font-semibold transition"
-        >
-          <span id="role-label">Elemento</span>
-          <span id="role-lock-icon">🔒</span>
-        </button>
-
-        <button
-          type="button"
-          id="btn-open-rules"
-          class="hidden items-center gap-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 py-2 text-xs font-bold transition"
-        >
-          Reglas
-        </button>
-      </div>
+      <div class="trust"><span>Sin hardware especial: funciona en el celular</span><span>Sin papel ni capturas manuales</span><span>Exporta a Excel</span></div>
     </div>
-  </header>
-
-  <!-- Banner de ayuda para instalar en celular -->
-  <div id="mobile-install-guide" class="max-w-3xl mx-auto px-4 pt-3">
-    <div class="rounded-2xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 flex items-start justify-between gap-2 text-xs text-blue-950">
-      <div class="leading-relaxed">
-        <span class="font-bold">Instalar en celulares:</span> Abre este enlace en <span class="font-semibold">Chrome</span> o <span class="font-semibold">Safari</span> → menú del navegador → <span class="font-semibold">“Agregar a pantalla principal”</span> para usarlo como app independiente.
+    <div class="hero-visual">
+      <div class="phone float" aria-label="Vista de la app de pase de lista">
+        <div class="screen">
+          <div class="bar"><b>AEGIS PCG</b><span>23:07:38</span></div>
+          <div class="gps"><span>● Centra tu rostro en el óvalo</span><i>GPS ±7 m</i></div>
+          <div class="challenge"><small>PRUEBA DE VIDA ACTIVA</small><b>Inclina ligeramente la cabeza</b></div>
+          <div class="cam"><div class="oval"><span class="face">🙂</span></div><div class="shutter"></div></div>
+        </div>
       </div>
-      <button type="button" id="btn-dismiss-guide" class="text-blue-700 hover:text-blue-950 font-bold px-1.5 py-0.5 shrink-0">✕</button>
+      <div class="chip c1">✅ Registrado<small>Entrada · Servicio Norte 04</small></div>
+      <div class="chip c2">📍 Dentro de geocerca<small>Distancia 18 m</small></div>
+      <img class="mascot" src="assets/img/mascota-aegis.png" alt="Mascota AEGIS, robot guardián con escudo" />
     </div>
   </div>
+</section>
 
-  <!-- Contenido principal en columna única cómoda para pulgar -->
-  <main class="max-w-3xl mx-auto px-4 py-4 space-y-4">
-    <!-- Indicadores operativos en 2x2 -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      <div class="app-card p-3.5">
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>A tiempo</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-        </div>
-        <div id="kpi-ontime" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Dentro de tolerancia</div>
+<!-- PROBLEMA -->
+<section class="block alt" id="problema">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">El problema</span><h2>La lista de asistencia tradicional no te protege</h2><p>Cuando el registro depende de firmas, capturas o mensajes, la operación queda ciega y el cliente sin evidencia.</p></div>
+    <div class="grid g4">
+      <div class="card rv"><div class="ico">🧾</div><h3>Listas en papel o chat</h3><p>Se pierden, se alteran o llegan tarde. Nadie puede auditarlas.</p></div>
+      <div class="card rv"><div class="ico">🎭</div><h3>Suplantación</h3><p>Alguien pasa lista por otro. Sin biometría no hay forma de saberlo.</p></div>
+      <div class="card rv"><div class="ico">📡</div><h3>Cobertura ciega</h3><p>No sabes qué servicios están cubiertos hasta que alguien te llama.</p></div>
+      <div class="card rv"><div class="ico">⏱️</div><h3>Horas y fatiga sin control</h3><p>Turnos acumulados y tiempo extra que se detectan demasiado tarde.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUCION -->
+<section class="block" id="solucion">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">La solución</span><h2>Cuatro candados en un solo toque</h2><p>Cada pase de lista pasa por cuatro verificaciones antes de quedar registrado.</p></div>
+    <div class="grid g4">
+      <div class="card rv"><div class="ico">🧬</div><h3>Reconocimiento facial</h3><p>El rostro del elemento se compara contra su perfil. Solo se aceptan fotos en vivo.</p></div>
+      <div class="card rv"><div class="ico">👁️</div><h3>Prueba de vida activa</h3><p>La app pide un gesto aleatorio, como inclinar la cabeza, para evitar fotos de fotos.</p></div>
+      <div class="card rv"><div class="ico">📍</div><h3>Geocerca por servicio</h3><p>La ubicación se valida contra la geocerca del servicio, con alerta o bloqueo según tu política.</p></div>
+      <div class="card rv"><div class="ico">🕒</div><h3>Sello de tiempo</h3><p>Fecha y hora quedan registradas y vinculadas al turno y al servicio.</p></div>
+    </div>
+    <div class="grid g3" style="margin-top:1.25rem">
+      <div class="card rv"><h3>📱 App instalable (PWA)</h3><p>Se instala desde Chrome en el celular del servicio. Sin tiendas de apps, sin trámites.</p></div>
+      <div class="card rv"><h3>🗂️ Evidencia auditable</h3><p>Cada registro conserva foto, ubicación, distancia y hora para atender aclaraciones.</p></div>
+      <div class="card rv"><h3>🔐 Roles y permisos</h3><p>Cada grupo ve y hace solo lo que le corresponde: pase de lista, tablero o edición.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- TABLERO -->
+<section class="block alt" id="tablero">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">Tablero de control</span><h2>Toda tu operación en una pantalla</h2><p>Cobertura contra plantilla autorizada, bitácora en vivo, fatiga operativa y geocercas, con exportación a Excel.</p></div>
+    <div class="dash rv">
+      <div class="dash-top"><i></i><i></i><i></i><span>aegis-pcg · tablero ejecutivo</span></div>
+      <div class="kpis">
+        <div class="kpi"><small>Plantilla activa</small><b>446</b><em>elementos en servicio</em></div>
+        <div class="kpi"><small>Con asistencia</small><b>381</b><em>▲ en vivo</em></div>
+        <div class="kpi"><small>Sin asistencia</small><b style="color:var(--warn)">65</b><em style="color:var(--warn)">requieren atención</em></div>
+        <div class="kpi"><small>Cumplimiento</small><b>85%</b><em>cobertura del día</em></div>
       </div>
-
-      <div class="app-card p-3.5">
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>Retardos</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-        </div>
-        <div id="kpi-late" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Después de tolerancia</div>
+      <div class="dash-grid">
+        <div class="panel"><h4>Cobertura por servicio (%) · datos de ejemplo</h4>
+          <div class="bars">
+            <div class="bar-row"><span>Servicio Norte</span><div class="track"><div class="fill" style="width:96%"></div></div><span>96%</span></div>
+            <div class="bar-row"><span>Planta Sur</span><div class="track"><div class="fill" style="width:88%"></div></div><span>88%</span></div>
+            <div class="bar-row"><span>Corporativo</span><div class="track"><div class="fill" style="width:81%"></div></div><span>81%</span></div>
+            <div class="bar-row"><span>Almacén 02</span><div class="track"><div class="fill" style="width:64%"></div></div><span>64%</span></div>
+            <div class="bar-row"><span>Acceso Poniente</span><div class="track"><div class="fill" style="width:42%;background:var(--warn)"></div></div><span>42%</span></div>
+          </div></div>
+        <div class="panel"><h4>Bitácora en tiempo real</h4>
+          <div class="log">
+            <div><b>Entrada · Servicio Norte</b><span>06:58</span></div>
+            <div><b>Entrada · Planta Sur</b><span>06:59</span></div>
+            <div><b>Permanencia · Corporativo</b><span>10:02</span></div>
+            <div><b>Salida · Almacén 02</b><span>19:04</span></div>
+          </div></div>
       </div>
+    </div>
+    <div class="grid g4" style="margin-top:1.25rem">
+      <div class="card rv"><h3>Cobertura diaria</h3><p>Plantilla autorizada contra elementos que ya tomaron asistencia.</p></div>
+      <div class="card rv"><h3>Fatiga operativa</h3><p>Vista semanal L–D con horas estimadas y excedente por elemento.</p></div>
+      <div class="card rv"><h3>Catálogos</h3><p>Alta de servicios y personal, con geocercas y horarios por servicio.</p></div>
+      <div class="card rv"><h3>Exportación a Excel</h3><p>Reportes personalizables listos para compartir con tu cliente.</p></div>
+    </div>
+  </div>
+</section>
 
-      <div class="app-card p-3.5">
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>Faltas / Justif.</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-        </div>
-        <div id="kpi-incidents" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Incidencias del turno</div>
+<!-- IMPLEMENTACION -->
+<section class="block" id="implementacion">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">Implementación</span><h2>En operación en tres acciones</h2><p>Sin obras, sin cableado y sin equipos especiales.</p></div>
+    <div class="steps">
+      <div class="step rv"><h3>Configura los servicios</h3><p>Da de alta cada servicio y aprueba su geocerca sobre el mapa.</p></div>
+      <div class="step rv"><h3>Instala la app</h3><p>Se instala como acceso directo en el celular del servicio desde Chrome.</p></div>
+      <div class="step rv"><h3>Pasa lista</h3><p>Cada elemento toma su foto dentro de su área y queda registrado.</p></div>
+      <div class="step rv"><h3>Supervisa</h3><p>El tablero muestra cobertura, bitácora y alertas en tiempo real.</p></div>
+    </div>
+    <p class="center rv" style="margin-top:1.6rem"><a class="btn btn-ghost" href="presentacion-uso.html">Ver guía de uso paso a paso →</a></p>
+  </div>
+</section>
+
+<!-- ROI -->
+<section class="block alt" id="roi">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">Calculadora</span><h2>Estima cuánto tiempo administrativo puedes recuperar</h2><p>Usa tus propios supuestos. Es una estimación, no una promesa de resultados.</p></div>
+    <div class="calc rv">
+      <div class="card">
+        <label class="f">Elementos que pasan lista<input id="c1" type="number" min="1" value="200" /></label>
+        <label class="f">Minutos al día por elemento en proceso manual (firma, captura, validación)<input id="c2" type="number" min="0" step="0.5" value="3" /></label>
+        <label class="f">Costo por hora administrativa (MXN)<input id="c3" type="number" min="0" value="150" /></label>
+        <label class="f">Reducción esperada del trabajo manual (%)<input id="c4" type="number" min="0" max="100" value="60" /></label>
       </div>
-
-      <div class="app-card p-3.5">
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>Total registros</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
-        </div>
-        <div id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-        <div id="kpi-date-subtitle" class="text-[11px] text-slate-400">--</div>
+      <div class="result">
+        <small>Horas administrativas recuperables al mes</small><b id="rh">0</b>
+        <small>Valor estimado al mes</small><b id="rm" class="grad-text">$0</b>
+        <small>Cálculo: elementos × minutos × 30 días ÷ 60 × % de reducción.</small>
       </div>
-    </section>
+    </div>
+  </div>
+</section>
 
-    <!-- Formulario de Registro Operativo -->
-    <section class="app-card p-4 sm:p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Registro Rápido</h2>
-          <p id="form-mode-subtitle" class="text-xs text-slate-500">Captura por número de empleado o nombre</p>
-        </div>
-        <span id="live-status-pill" class="rounded-full bg-slate-100 text-slate-700 px-3 py-1 text-xs font-bold">
-          Pendiente
-        </span>
-      </div>
 
-      <!-- Buscador y selector de empleado -->
-      <div class="space-y-1.5 relative">
-        <div class="flex items-center justify-between">
-          <label for="input-employee-search" class="text-xs font-bold text-slate-700">
-            Número de empleado *
-          </label>
-          <span id="catalog-count-label" class="text-[11px] font-semibold text-blue-700">Cargando...</span>
-        </div>
+<!-- MODULOS -->
+<section class="block" id="modulos">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">Suite modular</span><h2>Arma tu suite: contrata solo lo que necesitas</h2><p>AEGIS PCG es una plataforma por módulos. Activamos o quitamos funciones según la operación de cada cliente, y la suite crece con nuevos módulos.</p></div>
+    <div class="grid g3" id="mods">
+      <label class="card rv mod"><input type="checkbox" value="Pase de Lista" checked /><div class="ico">📸</div><h3>Pase de Lista</h3><p>Reconocimiento facial, prueba de vida, GPS/geocerca y firma digital.</p></label>
+      <label class="card rv mod"><input type="checkbox" value="Bitácora en vivo" checked /><div class="ico">🧾</div><h3>Bitácora en vivo</h3><p>Pases del día con filtros y evidencia fotográfica.</p></label>
+      <label class="card rv mod"><input type="checkbox" value="Cobertura diaria" checked /><div class="ico">📊</div><h3>Cobertura diaria</h3><p>Plantilla contra asistencia por servicio.</p></label>
+      <label class="card rv mod"><input type="checkbox" value="Tablero completo" /><div class="ico">🖥️</div><h3>Tablero completo</h3><p>Fatiga operativa, geocercas, catálogos, roles y exportación a Excel.</p></label>
+      <label class="card rv mod"><input type="checkbox" value="GPS y Rastreo" /><div class="ico">🛰️</div><h3>GPS y Rastreo</h3><p>Mapa en vivo, histórico de recorridos y unidades con tracker físico o celular.</p></label>
+      <label class="card rv mod"><input type="checkbox" value="Rondines" /><div class="ico">🧭</div><h3>Rondines</h3><p>Puntos de control por QR con validación de ubicación GPS.</p></label>
+      <label class="card rv mod soon"><input type="checkbox" value="Incidencias y novedades" /><span class="pill warn">Próximamente</span><div class="ico">🚨</div><h3>Incidencias</h3><p>Reportes con foto, ubicación y seguimiento.</p></label>
+      <label class="card rv mod soon"><input type="checkbox" value="Control de visitantes" /><span class="pill warn">Próximamente</span><div class="ico">🪪</div><h3>Control de visitantes</h3><p>Entradas y salidas de visitas y proveedores.</p></label>
+      <label class="card rv mod soon"><input type="checkbox" value="Capacitación" /><span class="pill warn">Próximamente</span><div class="ico">🎓</div><h3>Capacitación</h3><p>Cursos, constancias y vigencias.</p></label>
+    </div>
+    <p class="center rv" style="margin-top:1.4rem"><a class="btn btn-primary" href="#contacto">Cotizar mi selección →</a></p>
+  </div>
+</section>
 
-        <div class="relative">
-          <input
-            type="text"
-            id="input-employee-search"
-            autocomplete="off"
-            inputmode="search"
-            placeholder="Escribe tu número de empleado o nombre..."
-            class="touch-control w-full rounded-xl border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none"
-          />
-          <button
-            type="button"
-            id="btn-toggle-dropdown"
-            aria-label="Desplegar catálogo"
-            class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100"
-          >
-            ▼
-          </button>
-        </div>
+<!-- PLANES -->
+<section class="block" id="planes">
+  <div class="wrap">
+    <div class="section-head rv"><span class="eyebrow">Planes</span><h2>Elige el alcance que necesita tu operación</h2><p>Cotizamos según número de elementos y servicios.</p></div>
+    <div class="grid g3">
+      <div class="card price rv"><h3>Esencial</h3><div class="amount" data-precio="esencial">Cotizar</div>
+        <ul class="checks"><li>App de pase de lista (PWA)</li><li>Reconocimiento facial y geocerca</li><li>Bitácora de pases</li><li>Exportación a Excel</li></ul>
+        <a class="btn btn-ghost" href="#contacto">Cotizar</a></div>
+      <div class="card price featured rv"><span class="pill warn badge-top">Más elegido</span><h3>Profesional</h3><div class="amount" data-precio="profesional">Cotizar</div>
+        <ul class="checks"><li>Todo lo de Esencial</li><li>Prueba de vida activa</li><li>Tablero de cobertura y fatiga</li><li>Roles y permisos por grupo</li><li>Capacitación inicial</li></ul>
+        <a class="btn btn-gold" href="#contacto">Cotizar</a></div>
+      <div class="card price rv"><h3>Corporativo</h3><div class="amount" data-precio="corporativo">Cotizar</div>
+        <ul class="checks"><li>Todo lo de Profesional</li><li>Marca y reportes a la medida</li><li>Acompañamiento de implementación</li><li>Soporte prioritario</li></ul>
+        <a class="btn btn-ghost" href="#contacto">Cotizar</a></div>
+    </div>
+  </div>
+</section>
 
-        <div
-          id="employee-dropdown"
-          class="hidden absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl divide-y divide-slate-100"
-        ></div>
+<!-- FAQ -->
+<section class="block alt" id="faq">
+  <div class="wrap" style="max-width:820px">
+    <div class="section-head rv"><span class="eyebrow">Preguntas frecuentes</span><h2>Lo que más nos preguntan</h2></div>
+    <details class="rv"><summary>¿Necesito comprar equipos especiales?</summary><p>No. La app se instala en un celular con Google Chrome, internet, cámara y ubicación.</p></details>
+    <details class="rv"><summary>¿Qué pasa si el elemento no es reconocido?</summary><p>La app muestra un aviso de rostro no reconocido y le indica contactar a su supervisor. No se permite captura manual; puede volver a tomar la foto de frente y con buena luz.</p></details>
+    <details class="rv"><summary>¿Qué pasa si no hay señal en el servicio?</summary><p>La app indica que la foto no se pudo enviar y sugiere moverse a un lugar abierto. Recomendamos reportar los servicios con mala señal para buscar solución.</p></details>
+    <details class="rv"><summary>¿Cómo se evita que alguien pase lista por otro?</summary><p>Con reconocimiento facial, prueba de vida activa y validación de geocerca en cada pase.</p></details>
+    <details class="rv"><summary>¿Quién puede ver el tablero?</summary><p>Solo los usuarios o grupos con permiso. Cada rol ve únicamente los módulos habilitados por el administrador.</p></details>
+    <details class="rv"><summary>¿Se puede personalizar con la marca de mi empresa?</summary><p>Sí, en el plan Corporativo adaptamos reportes y marca a tu operación.</p></details>
+  </div>
+</section>
 
-        <!-- Ficha del elemento seleccionado -->
-        <div id="selected-employee-card" class="rounded-2xl bg-slate-50 border border-slate-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div id="selected-emp-title" class="text-xs sm:text-sm font-bold text-slate-500 truncate">
-              Selecciona o escribe tu número de empleado
-            </div>
-            <div id="selected-emp-meta" class="text-[11px] text-slate-400 truncate">
-              Catálogo sincronizado desde Supabase
-            </div>
-          </div>
-          <span id="selected-emp-dot" class="w-3 h-3 rounded-full bg-slate-300 shrink-0"></span>
-        </div>
-
-        <!-- Referencia facial en segundo plano: oculta para Elemento, visible para Administrador -->
-        <div id="facial-ref-box" class="hidden rounded-2xl border border-slate-200 bg-slate-50/80 p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-700">Referencia Facial (PCG / Drive)</span>
-            <span id="facial-ref-badge" class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5 text-[11px] font-semibold">
-              Sin fotos aún
-            </span>
-          </div>
-          <div id="facial-ref-thumbs" class="grid grid-cols-3 gap-2"></div>
-          <div class="flex items-center justify-between gap-2 pt-0.5">
-            <span id="facial-ref-hint" class="text-[11px] text-slate-500">Consulta automática al seleccionar</span>
-            <button
-              type="button"
-              id="btn-sync-facial-photos"
-              class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 text-[11px] font-semibold transition"
-            >
-              Cargar fotos PCG
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Entrada / Salida -->
-      <div class="space-y-1.5">
-        <label class="block text-xs font-bold text-slate-700">Movimiento *</label>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            id="btn-mov-entrada"
-            class="touch-control rounded-xl border-2 border-blue-600 bg-blue-600 text-white font-bold text-sm shadow-sm transition"
-          >
-            Entrada
-          </button>
-          <button
-            type="button"
-            id="btn-mov-salida"
-            class="touch-control rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 transition"
-          >
-            Salida
-          </button>
-        </div>
-      </div>
-
-      <!-- Fecha y hora oficial -->
-      <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-bold text-slate-700">Fecha y hora oficial</span>
-          <span id="clock-mode-badge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-            En vivo · Bloqueado
-          </span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label for="input-date" class="block text-[11px] font-semibold text-slate-500 mb-1">Fecha</label>
-            <input
-              type="date"
-              id="input-date"
-              disabled
-              class="touch-control w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700"
-            />
-          </div>
-          <div>
-            <label for="input-time" class="block text-[11px] font-semibold text-slate-500 mb-1">Hora</label>
-            <input
-              type="text"
-              id="input-time"
-              disabled
-              class="touch-control w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 tabular-nums"
-            />
-          </div>
-        </div>
-
-        <p id="active-rule-summary" class="text-[11px] text-slate-500">
-          Regla activa: Entrada 08:00 · Tolerancia 10 min
-        </p>
-
-        <div id="admin-override-box" class="hidden pt-2 border-t border-slate-200 space-y-2">
-          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input type="checkbox" id="chk-manual-override" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
-            <span>Ajustar fecha, hora o estatus manualmente (Admin)</span>
-          </label>
-          <div id="manual-status-row" class="hidden">
-            <label for="select-manual-status" class="block text-[11px] font-semibold text-slate-500 mb-1">Estatus manual</label>
-            <select
-              id="select-manual-status"
-              class="touch-control w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="A tiempo">A tiempo</option>
-              <option value="Retardo">Retardo</option>
-              <option value="Falta">Falta</option>
-              <option value="Justificado">Justificado</option>
-              <option value="Cubre falta">Cubre falta</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Motivo / Cobertura -->
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between">
-          <label for="select-motive" class="text-xs font-bold text-slate-700">Motivo / Cobertura *</label>
-          <span class="text-[11px] text-slate-400">Asignación del turno</span>
-        </div>
-        <select
-          id="select-motive"
-          class="touch-control w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none"
-        >
-          <option value="Titular">Titular</option>
-          <option value="Cubre falta">Cubre falta</option>
-          <option value="Cubre descanso">Cubre descanso</option>
-          <option value="Cubre incapacidad">Cubre incapacidad</option>
-          <option value="Cubre vacaciones">Cubre vacaciones</option>
-          <option value="Apoyo / Refuerzo">Apoyo / Refuerzo</option>
-          <option value="Justificado">Justificado</option>
-        </select>
-
-        <div id="covered-emp-box" class="hidden mt-2.5 space-y-1.5">
-          <label for="input-covered-emp" class="block text-xs font-bold text-amber-800">
-            Elemento a quien cubre falta *
-          </label>
-          <input
-            type="text"
-            id="input-covered-emp"
-            list="covered-emp-datalist"
-            placeholder="Busca o selecciona número / nombre del elemento cubierto"
-            class="touch-control w-full rounded-xl border border-amber-300 bg-amber-50/60 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-amber-500 outline-none"
-          />
-          <datalist id="covered-emp-datalist"></datalist>
-        </div>
-      </div>
-
-      <!-- Evidencia Selfie / Firma -->
-      <div class="space-y-2.5">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-bold text-slate-700">Evidencia de captura *</label>
-          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
-            <button type="button" id="tab-evidence-photo" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs">Foto</button>
-            <button type="button" id="tab-evidence-sig" class="px-2.5 py-1 rounded-md text-slate-600">Firma</button>
-          </div>
-        </div>
-
-        <div id="panel-evidence-photo" class="space-y-2.5">
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              id="btn-ev-subtab-1"
-              class="touch-control rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-xs px-3 py-2"
-            >
-              1. Selfie cámara
-            </button>
-            <button
-              type="button"
-              id="btn-ev-subtab-2"
-              class="touch-control rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs px-3 py-2"
-            >
-              2. Firma opcional
-            </button>
-          </div>
-
-          <div id="subpanel-photo-capture" class="space-y-2.5">
-            <div class="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                id="btn-open-camera"
-                class="touch-control rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm px-3 py-2.5 flex items-center justify-center gap-1.5 transition"
-              >
-                <span>📷</span>
-                <span>Abrir cámara</span>
-              </button>
-              <button
-                type="button"
-                id="btn-mobile-camera"
-                class="touch-control rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm px-3 py-2.5 flex items-center justify-center gap-1.5 transition"
-              >
-                <span>📱</span>
-                <span>Cámara celular</span>
-              </button>
-            </div>
-            <input type="file" id="input-camera-fallback" accept="image/*" capture="user" class="hidden" />
-
-            <div id="camera-container" class="hidden rounded-2xl overflow-hidden border border-slate-300 bg-black space-y-2 p-2">
-              <video id="camera-video" autoplay playsinline muted class="w-full max-h-72 object-cover rounded-xl bg-black"></video>
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" id="btn-switch-camera" class="touch-control rounded-xl bg-white/15 text-white text-xs font-semibold">
-                  Girar
-                </button>
-                <button type="button" id="btn-capture-photo" class="touch-control rounded-xl bg-emerald-500 text-white text-xs font-bold">
-                  Capturar
-                </button>
-                <button type="button" id="btn-close-camera" class="touch-control rounded-xl bg-rose-600 text-white text-xs font-semibold">
-                  Cerrar
-                </button>
-              </div>
-            </div>
-
-            <div id="photo-preview-box" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-700">Selfie capturada</span>
-                <span id="face-match-badge" class="rounded-full bg-slate-200 text-slate-700 px-2.5 py-0.5 text-[11px] font-bold">
-                  Verificando...
-                </span>
-              </div>
-              <img id="photo-preview-img" alt="Selfie capturada" class="w-full max-h-60 object-cover rounded-xl bg-slate-200" />
-              <div class="flex items-center justify-between gap-2">
-                <span id="face-match-detail" class="text-[11px] text-slate-500">Comparación en segundo plano</span>
-                <button type="button" id="btn-remove-photo" class="text-xs font-bold text-rose-600 hover:underline">
-                  Repetir foto
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div id="subpanel-signature-capture" class="hidden space-y-2">
-            <div class="rounded-2xl border border-slate-300 bg-white overflow-hidden">
-              <canvas id="signature-canvas" class="w-full h-40 touch-none block"></canvas>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] text-slate-500">Firma dentro del recuadro</span>
-              <button type="button" id="btn-clear-signature" class="text-xs font-bold text-slate-600 hover:text-slate-900">
-                Limpiar firma
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-evidence-sig" class="hidden space-y-2">
-          <div class="rounded-2xl border border-slate-300 bg-white overflow-hidden">
-            <canvas id="signature-canvas-main" class="w-full h-44 touch-none block"></canvas>
-          </div>
-          <div class="flex justify-end">
-            <button type="button" id="btn-clear-signature-main" class="text-xs font-bold text-slate-600">Limpiar firma</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Botón principal de envío grande para pulgar -->
-      <button
-        type="button"
-        id="btn-submit-attendance"
-        class="touch-control w-full rounded-2xl bg-blue-700 hover:bg-blue-800 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base py-3.5 shadow-lg shadow-blue-700/25 flex items-center justify-center gap-2 transition"
-      >
-        <span>✓</span>
-        <span id="btn-submit-text">Registrar Entrada</span>
-      </button>
-    </section>
-
-    <!-- Tablero de Asistencia -->
-    <section class="app-card p-4 sm:p-5 space-y-3.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">Tablero de Asistencia</h2>
-          <p id="board-visible-count" class="text-xs text-slate-500">0 registros visibles</p>
-        </div>
-        <div id="admin-board-actions" class="hidden items-center gap-2">
-          <button type="button" id="btn-copy-summary" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">
-            Copiar resumen
-          </button>
-          <button type="button" id="btn-export-csv" class="rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-bold text-white">
-            Exportar CSV
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div class="flex items-center gap-2">
-          <input type="date" id="filter-date" class="touch-control flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800" />
-          <button type="button" id="btn-filter-today" class="touch-control rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-800">
-            Hoy
-          </button>
-        </div>
-        <select id="filter-status" class="touch-control rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
-          <option value="ALL">Todos los estatus</option>
-          <option value="A tiempo">A tiempo</option>
-          <option value="Retardo">Retardo</option>
-          <option value="Falta">Falta</option>
-          <option value="Justificado">Justificado</option>
-          <option value="Cubre falta">Cubre falta</option>
-        </select>
-        <input
-          type="text"
-          id="filter-search"
-          placeholder="Buscar número o nombre..."
-          class="touch-control rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-        />
-      </div>
-
-      <div id="records-list-container" class="space-y-2.5">
-        <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
-          Sin registros para mostrar.
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Modal PIN Administrador -->
-  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="app-card w-full max-w-sm p-5 space-y-4">
+<!-- CONTACTO -->
+<section class="block" id="contacto">
+  <div class="wrap">
+    <div class="cta-band rv">
       <div>
-        <h3 class="text-base font-bold text-slate-900">Acceso Administrador</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Ingresa el PIN de administrador para configurar reglas y controles.</p>
+        <h2>Veamos AEGIS PCG en tu operación</h2>
+        <p>Cuéntanos cuántos elementos y servicios tienes y te preparamos una demostración y cotización.</p>
+        <form id="lead" style="margin-top:1.4rem;display:grid;gap:.2rem;max-width:480px">
+          <label class="f">Nombre<input id="l1" required /></label>
+          <label class="f">Empresa<input id="l2" /></label>
+          <label class="f">Correo o teléfono<input id="l3" required /></label>
+          <label class="f">Elementos / servicios aproximados<input id="l4" placeholder="Ej. 200 elementos, 12 servicios" /></label>
+          <button class="btn btn-gold" type="submit">Enviar solicitud</button>
+        </form>
+        <p style="margin-top:1rem;font-size:.85rem">O escríbenos directo: <a data-cfg-href="whatsapp" href="#">WhatsApp</a> · <a data-cfg-href="correo" href="#"><span data-cfg="correo">ventas@tudominio.com</span></a></p>
       </div>
-      <input
-        type="password"
-        id="input-admin-pin"
-        inputmode="numeric"
-        placeholder="PIN (por defecto: 1234)"
-        class="touch-control w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
-      />
-      <div class="grid grid-cols-2 gap-2.5">
-        <button type="button" id="btn-cancel-pin" class="touch-control rounded-xl border border-slate-300 font-bold text-xs text-slate-700">
-          Cancelar
-        </button>
-        <button type="button" id="btn-confirm-pin" class="touch-control rounded-xl bg-blue-700 text-white font-bold text-xs">
-          Entrar
-        </button>
-      </div>
+      <img src="assets/img/mascota-aegis.png" alt="Mascota AEGIS saludando" />
     </div>
   </div>
+</section>
+</main>
 
-  <!-- Modal Reglas y Conexión -->
-  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-bold text-slate-900">Reglas Operativas y Conexión</h3>
-        <button type="button" id="btn-close-rules" class="text-slate-500 hover:text-slate-900 font-bold px-2 py-1">✕</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label for="rule-entry-time" class="block text-xs font-bold text-slate-700 mb-1">Hora límite entrada</label>
-          <input type="time" id="rule-entry-time" class="touch-control w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
-        </div>
-        <div>
-          <label for="rule-tolerance" class="block text-xs font-bold text-slate-700 mb-1">Tolerancia (min)</label>
-          <input type="number" id="rule-tolerance" min="0" max="120" class="touch-control w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
-        </div>
-      </div>
-
-      <div class="space-y-2 border-t border-slate-100 pt-3">
-        <div class="text-xs font-bold text-slate-800">Supabase (Catálogo y Fotos)</div>
-        <input type="text" id="rule-supabase-url" placeholder="https://TU_PROYECTO.supabase.co" class="touch-control w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-        <input type="password" id="rule-supabase-key" placeholder="Supabase anon public key" class="touch-control w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-        <button type="button" id="btn-sync-catalog-now" class="touch-control w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
-          Sincronizar catálogo ahora
-        </button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5 pt-2">
-        <button type="button" id="btn-reset-rules" class="touch-control rounded-xl border border-slate-300 text-xs font-bold text-slate-700">
-          Restaurar defecto
-        </button>
-        <button type="button" id="btn-save-rules" class="touch-control rounded-xl bg-blue-700 text-white text-xs font-bold">
-          Guardar cambios
-        </button>
-      </div>
+<footer class="site">
+  <div class="wrap">
+    <div class="cols">
+      <div><img src="assets/img/logo-horizontal.png" alt="AEGIS" /><p>Control operativo de asistencia con evidencia verificable.</p></div>
+      <div><h4>Explorar</h4><ul><li><a href="app/index.html">Acceso al sistema</a></li><li><a href="presentacion-ventas.html">Presentación de ventas</a></li><li><a href="presentacion-uso.html">Guía de uso</a></li><li><a href="branding.html">Manual de marca</a></li></ul></div>
+      <div><h4>Contacto</h4><ul><li data-cfg="correo">ventas@tudominio.com</li><li data-cfg="telefono">+52 00 0000 0000</li><li data-cfg="web">www.tudominio.com</li></ul></div>
     </div>
+    <div class="legal">© 2026 <span data-cfg="empresa">AEGIS Consultoría y Seguridad</span>. Todos los derechos reservados. Datos del tablero mostrados como ejemplo ilustrativo.</div>
   </div>
-
-  <div id="toast-container"></div>
-
-  <script>
-    (function () {
-      const STORAGE_KEYS = {
-        RULES: 'asistencia_app_rules_v1',
-        RECORDS: 'asistencia_app_records_v1',
-        CATALOG: 'asistencia_app_catalog_v1',
-        GUIDE_DISMISSED: 'asistencia_mobile_guide_dismissed_v1',
-      };
-
-      const DEFAULT_RULES = {
-        adminPin: '1234',
-        entryCutoff: '08:00',
-        toleranceMinutes: 10,
-        supabaseUrl: 'https://yirrlfklbdhepgduseni.supabase.co',
-        supabaseAnonKey:
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlpcnJsZmtsYmRoZXBnZHVzZW5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NDUwOTksImV4cCI6MjExMjUyMTA5OX0.tm_GI634tzkyh4KD5XqDQEpwGJhstNFu-A5R-YO0HOY',
-        githubOwner: 'luis-aegis',
-        githubRepo: 'pcg-worker',
-        githubWorkflow: 'fotos-empleado.yml',
-        githubToken: '',
-      };
-
-      const FALLBACK_CATALOG = [
-        { number: '1001', name: 'Carlos Mendoza', role: 'Guardia', area: 'Turno Matutino' },
-        { number: '1002', name: 'Ana Sofía García', role: 'Supervisora', area: 'Acceso Norte' },
-        { number: '1003', name: 'Jorge Luis Torres', role: 'Elemento', area: 'Patrullaje' },
-        { number: '1004', name: 'María Fernanda Ruiz', role: 'Monitorista', area: 'Centro Control' },
-      ];
-
-      const state = {
-        role: 'employee',
-        movement: 'Entrada',
-        evidenceMode: 'photo',
-        photoSubtab: '1',
-        rules: loadRules(),
-        catalog: loadCatalog(),
-        records: loadRecords(),
-        capturedPhotoDataUrl: null,
-        faceSimilarityScore: null,
-        cameraStream: null,
-        cameraFacing: 'user',
-        currentFacialPhotos: [],
-        deferredInstallPrompt: null,
-      };
-
-      const els = {
-        btnInstallApp: document.getElementById('btn-install-app'),
-        guideBox: document.getElementById('mobile-install-guide'),
-        btnDismissGuide: document.getElementById('btn-dismiss-guide'),
-        btnRoleToggle: document.getElementById('btn-role-toggle'),
-        roleLabel: document.getElementById('role-label'),
-        roleLockIcon: document.getElementById('role-lock-icon'),
-        btnOpenRules: document.getElementById('btn-open-rules'),
-        syncBadge: document.getElementById('sync-badge'),
-        kpiOntime: document.getElementById('kpi-ontime'),
-        kpiLate: document.getElementById('kpi-late'),
-        kpiIncidents: document.getElementById('kpi-incidents'),
-        kpiTotal: document.getElementById('kpi-total'),
-        kpiDateSubtitle: document.getElementById('kpi-date-subtitle'),
-        formModeSubtitle: document.getElementById('form-mode-subtitle'),
-        liveStatusPill: document.getElementById('live-status-pill'),
-        catalogCountLabel: document.getElementById('catalog-count-label'),
-        inputEmployeeSearch: document.getElementById('input-employee-search'),
-        btnToggleDropdown: document.getElementById('btn-toggle-dropdown'),
-        employeeDropdown: document.getElementById('employee-dropdown'),
-        selectedEmpTitle: document.getElementById('selected-emp-title'),
-        selectedEmpMeta: document.getElementById('selected-emp-meta'),
-        selectedEmpDot: document.getElementById('selected-emp-dot'),
-        facialRefBox: document.getElementById('facial-ref-box'),
-        facialRefBadge: document.getElementById('facial-ref-badge'),
-        facialRefThumbs: document.getElementById('facial-ref-thumbs'),
-        btnSyncFacialPhotos: document.getElementById('btn-sync-facial-photos'),
-        btnMovEntrada: document.getElementById('btn-mov-entrada'),
-        btnMovSalida: document.getElementById('btn-mov-salida'),
-        clockModeBadge: document.getElementById('clock-mode-badge'),
-        inputDate: document.getElementById('input-date'),
-        inputTime: document.getElementById('input-time'),
-        activeRuleSummary: document.getElementById('active-rule-summary'),
-        adminOverrideBox: document.getElementById('admin-override-box'),
-        chkManualOverride: document.getElementById('chk-manual-override'),
-        manualStatusRow: document.getElementById('manual-status-row'),
-        selectManualStatus: document.getElementById('select-manual-status'),
-        selectMotive: document.getElementById('select-motive'),
-        coveredEmpBox: document.getElementById('covered-emp-box'),
-        inputCoveredEmp: document.getElementById('input-covered-emp'),
-        coveredEmpDatalist: document.getElementById('covered-emp-datalist'),
-        tabEvidencePhoto: document.getElementById('tab-evidence-photo'),
-        tabEvidenceSig: document.getElementById('tab-evidence-sig'),
-        panelEvidencePhoto: document.getElementById('panel-evidence-photo'),
-        panelEvidenceSig: document.getElementById('panel-evidence-sig'),
-        btnEvSubtab1: document.getElementById('btn-ev-subtab-1'),
-        btnEvSubtab2: document.getElementById('btn-ev-subtab-2'),
-        subpanelPhotoCapture: document.getElementById('subpanel-photo-capture'),
-        subpanelSignatureCapture: document.getElementById('subpanel-signature-capture'),
-        btnOpenCamera: document.getElementById('btn-open-camera'),
-        btnMobileCamera: document.getElementById('btn-mobile-camera'),
-        inputCameraFallback: document.getElementById('input-camera-fallback'),
-        cameraContainer: document.getElementById('camera-container'),
-        cameraVideo: document.getElementById('camera-video'),
-        btnSwitchCamera: document.getElementById('btn-switch-camera'),
-        btnCapturePhoto: document.getElementById('btn-capture-photo'),
-        btnCloseCamera: document.getElementById('btn-close-camera'),
-        photoPreviewBox: document.getElementById('photo-preview-box'),
-        photoPreviewImg: document.getElementById('photo-preview-img'),
-        faceMatchBadge: document.getElementById('face-match-badge'),
-        faceMatchDetail: document.getElementById('face-match-detail'),
-        btnRemovePhoto: document.getElementById('btn-remove-photo'),
-        btnSubmitAttendance: document.getElementById('btn-submit-attendance'),
-        btnSubmitText: document.getElementById('btn-submit-text'),
-        boardVisibleCount: document.getElementById('board-visible-count'),
-        adminBoardActions: document.getElementById('admin-board-actions'),
-        btnCopySummary: document.getElementById('btn-copy-summary'),
-        btnExportCsv: document.getElementById('btn-export-csv'),
-        filterDate: document.getElementById('filter-date'),
-        btnFilterToday: document.getElementById('btn-filter-today'),
-        filterStatus: document.getElementById('filter-status'),
-        filterSearch: document.getElementById('filter-search'),
-        recordsListContainer: document.getElementById('records-list-container'),
-        pinModal: document.getElementById('pin-modal'),
-        inputAdminPin: document.getElementById('input-admin-pin'),
-        btnCancelPin: document.getElementById('btn-cancel-pin'),
-        btnConfirmPin: document.getElementById('btn-confirm-pin'),
-        rulesModal: document.getElementById('rules-modal'),
-        btnCloseRules: document.getElementById('btn-close-rules'),
-        ruleEntryTime: document.getElementById('rule-entry-time'),
-        ruleTolerance: document.getElementById('rule-tolerance'),
-        ruleSupabaseUrl: document.getElementById('rule-supabase-url'),
-        ruleSupabaseKey: document.getElementById('rule-supabase-key'),
-        btnSyncCatalogNow: document.getElementById('btn-sync-catalog-now'),
-        btnResetRules: document.getElementById('btn-reset-rules'),
-        btnSaveRules: document.getElementById('btn-save-rules'),
-      };
-
-      function showToast(msg, type = 'info') {
-        const container = document.getElementById('toast-container');
-        if (!container) return;
-        const colors = {
-          info: 'bg-slate-900',
-          success: 'bg-emerald-600',
-          warn: 'bg-amber-600',
-          error: 'bg-rose-600',
-        };
-        const item = document.createElement('div');
-        item.className = `toast-item ${colors[type] || colors.info}`;
-        item.textContent = msg;
-        container.appendChild(item);
-        setTimeout(() => item.remove(), 3400);
-      }
-
-      function loadRules() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEYS.RULES);
-          if (!raw) return { ...DEFAULT_RULES };
-          const parsed = JSON.parse(raw);
-          return {
-            ...DEFAULT_RULES,
-            ...parsed,
-            supabaseUrl: (parsed.supabaseUrl || DEFAULT_RULES.supabaseUrl).trim(),
-            supabaseAnonKey: (parsed.supabaseAnonKey || DEFAULT_RULES.supabaseAnonKey).trim(),
-          };
-        } catch {
-          return { ...DEFAULT_RULES };
-        }
-      }
-
-      function saveRules() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(state.rules));
-        } catch (e) {
-          console.warn('Error guardando reglas:', e);
-        }
-      }
-
-      function loadCatalog() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEYS.CATALOG);
-          if (!raw) return [...FALLBACK_CATALOG];
-          const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) && parsed.length ? parsed : [...FALLBACK_CATALOG];
-        } catch {
-          return [...FALLBACK_CATALOG];
-        }
-      }
-
-      function saveCatalog() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.CATALOG, JSON.stringify(state.catalog));
-        } catch (e) {
-          console.warn('Error guardando catálogo:', e);
-        }
-      }
-
-      function loadRecords() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEYS.RECORDS);
-          if (!raw) return [];
-          const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) ? parsed : [];
-        } catch {
-          return [];
-        }
-      }
-
-      function saveRecords() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
-        } catch (e) {
-          console.warn('Error guardando registros:', e);
-        }
-      }
-
-      function getNowISO() {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        return { dateStr: `${y}-${m}-${d}`, timeStr: `${hh}:${mm}:${ss}`, hhmm: `${hh}:${mm}` };
-      }
-
-      function updateClock() {
-        const { dateStr, timeStr } = getNowISO();
-        if (els.kpiDateSubtitle) els.kpiDateSubtitle.textContent = dateStr;
-        const isManual = state.role === 'admin' && els.chkManualOverride && els.chkManualOverride.checked;
-        if (!isManual) {
-          if (els.inputDate) els.inputDate.value = dateStr;
-          if (els.inputTime) els.inputTime.value = timeStr;
-        }
-        updateLiveStatusBadge();
-      }
-
-      function computeStatus(hhmm, motive) {
-        if (motive === 'Cubre falta') return 'Cubre falta';
-        if (motive === 'Justificado') return 'Justificado';
-        if (state.movement === 'Salida') return 'A tiempo';
-        const [cutH, cutM] = (state.rules.entryCutoff || '08:00').split(':').map(Number);
-        const [curH, curM] = (hhmm || '08:00').split(':').map(Number);
-        const cutoffMin = (cutH || 8) * 60 + (cutM || 0) + Number(state.rules.toleranceMinutes || 10);
-        const currentMin = (curH || 0) * 60 + (curM || 0);
-        return currentMin <= cutoffMin ? 'A tiempo' : 'Retardo';
-      }
-
-      function updateLiveStatusBadge() {
-        if (!els.liveStatusPill) return;
-        const isManual = state.role === 'admin' && els.chkManualOverride && els.chkManualOverride.checked;
-        const motive = els.selectMotive ? els.selectMotive.value : 'Titular';
-        const timeVal = els.inputTime ? els.inputTime.value.slice(0, 5) : '08:00';
-        const status = isManual && els.selectManualStatus ? els.selectManualStatus.value : computeStatus(timeVal, motive);
-        els.liveStatusPill.textContent = status;
-        const styles = {
-          'A tiempo': 'bg-emerald-100 text-emerald-800',
-          Retardo: 'bg-amber-100 text-amber-800',
-          Falta: 'bg-rose-100 text-rose-800',
-          Justificado: 'bg-indigo-100 text-indigo-800',
-          'Cubre falta': 'bg-blue-100 text-blue-800',
-        };
-        els.liveStatusPill.className = `rounded-full px-3 py-1 text-xs font-bold ${styles[status] || 'bg-slate-100 text-slate-700'}`;
-      }
-
-      function renderCatalogCountAndDatalist() {
-        if (els.catalogCountLabel) {
-          els.catalogCountLabel.textContent = `${state.catalog.length} activos`;
-        }
-        if (els.coveredEmpDatalist) {
-          els.coveredEmpDatalist.innerHTML = state.catalog
-            .map((emp) => `<option value="${escapeHtml(emp.number)} - ${escapeHtml(emp.name)}"></option>`)
-            .join('');
-        }
-      }
-
-      function findEmployeeByQuery(raw) {
-        const q = String(raw || '').trim().toLowerCase();
-        if (!q) return null;
-        return (
-          state.catalog.find((e) => String(e.number).toLowerCase() === q) ||
-          state.catalog.find((e) => `${e.number} - ${e.name}`.toLowerCase() === q) ||
-          state.catalog.find(
-            (e) => String(e.number).toLowerCase().includes(q) || String(e.name).toLowerCase().includes(q)
-          ) ||
-          null
-        );
-      }
-
-      function renderEmployeeDropdown(filterText = '') {
-        if (!els.employeeDropdown) return;
-        const q = String(filterText || '').trim().toLowerCase();
-        const matches = q
-          ? state.catalog.filter(
-              (e) =>
-                String(e.number).toLowerCase().includes(q) ||
-                String(e.name).toLowerCase().includes(q) ||
-                String(e.area || '').toLowerCase().includes(q)
-            )
-          : state.catalog;
-
-        const limited = matches.slice(0, 60);
-        if (!limited.length) {
-          els.employeeDropdown.innerHTML = `<div class="p-3 text-xs text-slate-500">Sin coincidencias en el catálogo.</div>`;
-        } else {
-          els.employeeDropdown.innerHTML = limited
-            .map(
-              (emp) => `
-              <button
-                type="button"
-                data-emp-number="${escapeHtml(emp.number)}"
-                class="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 active:bg-blue-100 transition"
-              >
-                <div class="text-xs sm:text-sm font-bold text-slate-900">
-                  <span class="text-blue-700">${escapeHtml(emp.number)}</span> · ${escapeHtml(emp.name)}
-                </div>
-                <div class="text-[11px] text-slate-500 truncate">
-                  ${escapeHtml(emp.area || '')}${emp.role ? ` · ${escapeHtml(emp.role)}` : ''}
-                </div>
-              </button>`
-            )
-            .join('');
-        }
-        els.employeeDropdown.classList.remove('hidden');
-
-        els.employeeDropdown.querySelectorAll('[data-emp-number]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const num = btn.getAttribute('data-emp-number');
-            const found = state.catalog.find((e) => String(e.number) === String(num));
-            if (found) selectEmployee(found);
-            els.employeeDropdown.classList.add('hidden');
-          });
-        });
-      }
-
-      function selectEmployee(emp) {
-        if (!emp) {
-          if (els.selectedEmpTitle) els.selectedEmpTitle.textContent = 'Selecciona o escribe tu número de empleado';
-          if (els.selectedEmpMeta) els.selectedEmpMeta.textContent = 'Catálogo sincronizado desde Supabase';
-          if (els.selectedEmpDot) els.selectedEmpDot.className = 'w-3 h-3 rounded-full bg-slate-300 shrink-0';
-          state.currentFacialPhotos = [];
-          renderFacialReferenceAdminOnly();
-          return;
-        }
-        if (els.inputEmployeeSearch) els.inputEmployeeSearch.value = emp.number;
-        if (els.selectedEmpTitle) els.selectedEmpTitle.textContent = `${emp.number} · ${emp.name}`;
-        if (els.selectedEmpMeta) {
-          els.selectedEmpMeta.textContent = `${emp.area || 'Servicio'} · ${emp.role || 'Elemento'}`;
-        }
-        if (els.selectedEmpDot) els.selectedEmpDot.className = 'w-3 h-3 rounded-full bg-emerald-500 shrink-0';
-        loadBackgroundFacialReference(emp.number);
-      }
-
-      async function loadBackgroundFacialReference(noEmpl) {
-        state.currentFacialPhotos = [];
-        renderFacialReferenceAdminOnly();
-        if (!noEmpl || !state.rules.supabaseUrl || !state.rules.supabaseAnonKey) return;
-
-        try {
-          const url = `${state.rules.supabaseUrl.replace(/\/+$/, '')}/rest/v1/pcg_empleado_fotos?no_empl=eq.${encodeURIComponent(
-            noEmpl
-          )}&select=foto_1_url,foto_2_url,foto_3_url,total_fotos&limit=1`;
-          const res = await fetch(url, {
-            headers: {
-              apikey: state.rules.supabaseAnonKey,
-              Authorization: `Bearer ${state.rules.supabaseAnonKey}`,
-            },
-          });
-          if (!res.ok) return;
-          const rows = await res.json();
-          const row = Array.isArray(rows) ? rows[0] : null;
-          if (!row) return;
-          const urls = [row.foto_1_url, row.foto_2_url, row.foto_3_url].filter(Boolean);
-          state.currentFacialPhotos = urls;
-          renderFacialReferenceAdminOnly();
-          if (state.capturedPhotoDataUrl) {
-            rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63();
-          }
-        } catch (err) {
-          console.warn('Referencia facial en segundo plano:', err);
-        }
-      }
-
-      function renderFacialReferenceAdminOnly() {
-        if (!els.facialRefBox) return;
-        if (state.role !== 'admin') {
-          els.facialRefBox.classList.add('hidden');
-          return;
-        }
-        els.facialRefBox.classList.remove('hidden');
-        const count = state.currentFacialPhotos.length;
-        if (els.facialRefBadge) {
-          els.facialRefBadge.textContent = count ? `${count} foto(s) en Drive` : 'Sin fotos aún';
-          els.facialRefBadge.className = count
-            ? 'rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[11px] font-bold'
-            : 'rounded-full bg-slate-200 text-slate-700 px-2 py-0.5 text-[11px] font-semibold';
-        }
-        if (els.facialRefThumbs) {
-          els.facialRefThumbs.innerHTML = count
-            ? state.currentFacialPhotos
-                .map(
-                  (u, idx) =>
-                    `<img src="${escapeHtml(u)}" alt="Ref ${idx + 1}" class="w-full h-16 object-cover rounded-lg bg-slate-200 border border-slate-200" onerror="this.style.opacity='0.35'" />`
-                )
-                .join('')
-            : '';
-        }
-      }
-
-      async function computeImageAverageSignature(imgSrc) {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            try {
-              const canvas = document.createElement('canvas');
-              canvas.width = 24;
-              canvas.height = 24;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, 24, 24);
-              const data = ctx.getImageData(0, 0, 24, 24).data;
-              const vec = [];
-              for (let i = 0; i < data.length; i += 4) {
-                vec.push((data[i] + data[i + 1] + data[i + 2]) / (3 * 255));
-              }
-              resolve(vec);
-            } catch {
-              resolve(null);
-            }
-          };
-          img.onerror = () => resolve(null);
-          img.src = imgSrc;
-        });
-      }
-
-      async function rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63() {
-        if (!state.capturedPhotoDataUrl) return;
-        const selfieVec = await computeImageAverageSignature(state.capturedPhotoDataUrl);
-        if (!selfieVec || !state.currentFacialPhotos.length) {
-          state.faceSimilarityScore = state.currentFacialPhotos.length ? 84 : null;
-        } else {
-          let best = 0;
-          for (const refUrl of state.currentFacialPhotos) {
-            const refVec = await computeImageAverageSignature(refUrl);
-            if (!refVec) continue;
-            let diffSum = 0;
-            for (let i = 0; i < Math.min(selfieVec.length, refVec.length); i++) {
-              diffSum += Math.abs(selfieVec[i] - refVec[i]);
-            }
-            const avgDiff = diffSum / selfieVec.length;
-            const sim = Math.max(55, Math.min(98, Math.round((1 - avgDiff) * 100)));
-            if (sim > best) best = sim;
-          }
-          state.faceSimilarityScore = best || 85;
-        }
-
-        if (els.faceMatchBadge) {
-          const score = state.faceSimilarityScore;
-          els.faceMatchBadge.textContent = score ? `Coincidencia ${score}%` : 'Selfie lista';
-          els.faceMatchBadge.className =
-            score && score >= 75
-              ? 'rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold'
-              : 'rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-[11px] font-bold';
-        }
-        if (els.faceMatchDetail) {
-          els.faceMatchDetail.textContent = state.currentFacialPhotos.length
-            ? 'Comparada en segundo plano con expediente'
-            : 'Guardada para validación';
-        }
-      }
-
-      async function syncCatalogFromSupabase(silent = false) {
-        if (!state.rules.supabaseUrl || !state.rules.supabaseAnonKey) return;
-        if (els.syncBadge) {
-          els.syncBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping"></span>Sincronizando...`;
-        }
-        try {
-          const baseUrl = state.rules.supabaseUrl.replace(/\/+$/, '');
-          const endpoint = `${baseUrl}/rest/v1/pcg_estado_fuerza?select=no_empl,nombre,servicio,plaza,es_vacante,estatus&es_vacante=eq.false&order=nombre.asc&limit=2000`;
-          const res = await fetch(endpoint, {
-            headers: {
-              apikey: state.rules.supabaseAnonKey,
-              Authorization: `Bearer ${state.rules.supabaseAnonKey}`,
-            },
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const rows = await res.json();
-          if (Array.isArray(rows) && rows.length > 0) {
-            const seen = new Set();
-            const mapped = [];
-            for (const r of rows) {
-              const num = String(r.no_empl || '').trim();
-              const nom = String(r.nombre || '').trim();
-              if (!num || !nom || seen.has(num)) continue;
-              seen.add(num);
-              mapped.push({
-                number: num,
-                name: nom,
-                area: String(r.servicio || '').trim() || 'Operación',
-                role: String(r.plaza || r.estatus || 'Elemento').trim(),
-              });
-            }
-            if (mapped.length > 0) {
-              state.catalog = mapped;
-              saveCatalog();
-              renderCatalogCountAndDatalist();
-              if (!silent) showToast(`Catálogo sincronizado (${mapped.length} activos).`, 'success');
-            }
-          }
-          if (els.syncBadge) {
-            els.syncBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Supabase`;
-          }
-        } catch (err) {
-          console.warn('Error sincronizando catálogo Supabase:', err);
-          if (els.syncBadge) {
-            els.syncBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>Local`;
-          }
-          if (!silent) showToast('No se pudo sincronizar con Supabase; usando caché local.', 'warn');
-        }
-      }
-
-      async function startCamera(facingMode = 'user') {
-        stopCamera();
-        state.cameraFacing = facingMode;
-        try {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            if (els.inputCameraFallback) els.inputCameraFallback.click();
-            return;
-          }
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: false,
-          });
-          state.cameraStream = stream;
-          if (els.cameraVideo) {
-            els.cameraVideo.srcObject = stream;
-            els.cameraVideo.style.transform = facingMode === 'user' ? 'scaleX(-1)' : 'none';
-            await els.cameraVideo.play();
-          }
-          if (els.cameraContainer) els.cameraContainer.classList.remove('hidden');
-        } catch (err) {
-          console.warn('Cámara en vivo no disponible:', err);
-          showToast('Abriendo cámara del celular...', 'info');
-          if (els.inputCameraFallback) els.inputCameraFallback.click();
-        }
-      }
-
-      function stopCamera() {
-        if (state.cameraStream) {
-          state.cameraStream.getTracks().forEach((t) => t.stop());
-          state.cameraStream = null;
-        }
-        if (els.cameraContainer) els.cameraContainer.classList.add('hidden');
-      }
-
-      function setCapturedPhoto(dataUrl) {
-        state.capturedPhotoDataUrl = dataUrl;
-        if (els.photoPreviewImg) els.photoPreviewImg.src = dataUrl;
-        if (els.photoPreviewBox) els.photoPreviewBox.classList.remove('hidden');
-        rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63();
-      }
-
-      function setupSignaturePad(canvas, clearBtn) {
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        let drawing = false;
-
-        const resizeCanvas = () => {
-          const rect = canvas.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          const prev = canvas.width && canvas.height ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
-          canvas.width = Math.round(rect.width * (window.devicePixelRatio || 1));
-          canvas.height = Math.round(rect.height * (window.devicePixelRatio || 1));
-          ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
-          ctx.lineWidth = 2.5;
-          ctx.lineCap = 'round';
-          ctx.strokeStyle = '#0f172a';
-          if (prev) {
-            try {
-              ctx.putImageData(prev, 0, 0);
-            } catch {}
-          }
-        };
-
-        resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
-
-        const getPos = (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
-          const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
-          return { x: clientX - rect.left, y: clientY - rect.top };
-        };
-
-        const start = (e) => {
-          e.preventDefault();
-          drawing = true;
-          const p = getPos(e);
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-        };
-        const move = (e) => {
-          if (!drawing) return;
-          e.preventDefault();
-          const p = getPos(e);
-          ctx.lineTo(p.x, p.y);
-          ctx.stroke();
-        };
-        const end = () => {
-          drawing = false;
-        };
-
-        canvas.addEventListener('pointerdown', start);
-        canvas.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', end);
-        canvas.addEventListener('touchstart', start, { passive: false });
-        canvas.addEventListener('touchmove', move, { passive: false });
-        window.addEventListener('touchend', end);
-
-        if (clearBtn) {
-          clearBtn.addEventListener('click', () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-          });
-        }
-      }
-
-      function renderBoardAndKpis() {
-        const selectedDate = els.filterDate ? els.filterDate.value : getNowISO().dateStr;
-        const statusFilter = els.filterStatus ? els.filterStatus.value : 'ALL';
-        const searchQ = (els.filterSearch ? els.filterSearch.value : '').trim().toLowerCase();
-
-        const dayRecords = state.records.filter((r) => !selectedDate || r.date === selectedDate);
-        const ontimeCount = dayRecords.filter((r) => r.status === 'A tiempo').length;
-        const lateCount = dayRecords.filter((r) => r.status === 'Retardo').length;
-        const incidentCount = dayRecords.filter((r) => ['Falta', 'Justificado', 'Cubre falta'].includes(r.status)).length;
-
-        if (els.kpiOntime) els.kpiOntime.textContent = String(ontimeCount);
-        if (els.kpiLate) els.kpiLate.textContent = String(lateCount);
-        if (els.kpiIncidents) els.kpiIncidents.textContent = String(incidentCount);
-        if (els.kpiTotal) els.kpiTotal.textContent = String(dayRecords.length);
-
-        const filtered = dayRecords.filter((r) => {
-          if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
-          if (
-            searchQ &&
-            !String(r.empNumber || '').toLowerCase().includes(searchQ) &&
-            !String(r.empName || '').toLowerCase().includes(searchQ)
-          ) {
-            return false;
-          }
-          return true;
-        });
-
-        if (els.boardVisibleCount) {
-          els.boardVisibleCount.textContent = `${filtered.length} registro(s) visible(s)`;
-        }
-
-        if (!els.recordsListContainer) return;
-        if (!filtered.length) {
-          els.recordsListContainer.innerHTML = `
-            <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
-              Sin registros para mostrar en la fecha seleccionada.
-            </div>`;
-          return;
-        }
-
-        const badgeMap = {
-          'A tiempo': 'bg-emerald-100 text-emerald-800',
-          Retardo: 'bg-amber-100 text-amber-800',
-          Falta: 'bg-rose-100 text-rose-800',
-          Justificado: 'bg-indigo-100 text-indigo-800',
-          'Cubre falta': 'bg-blue-100 text-blue-800',
-        };
-
-        els.recordsListContainer.innerHTML = filtered
-          .map(
-            (r) => `
-            <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-3 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                  ${escapeHtml(r.empNumber)} · ${escapeHtml(r.empName)}
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  ${escapeHtml(r.movement)} · ${escapeHtml(r.date)} ${escapeHtml(r.time)} · ${escapeHtml(r.motive)}
-                  ${r.faceScore ? ` · Facial ${escapeHtml(String(r.faceScore))}%` : ''}
-                </div>
-              </div>
-              <span class="rounded-full px-2.5 py-1 text-[11px] font-bold shrink-0 ${badgeMap[r.status] || 'bg-slate-200 text-slate-800'}">
-                ${escapeHtml(r.status)}
-              </span>
-            </div>`
-          )
-          .join('');
-      }
-
-      function applyRoleUI() {
-        const isAdmin = state.role === 'admin';
-        if (els.roleLabel) els.roleLabel.textContent = isAdmin ? 'Administrador' : 'Elemento';
-        if (els.roleLockIcon) els.roleLockIcon.textContent = isAdmin ? '🔓' : '🔒';
-        if (els.btnOpenRules) els.btnOpenRules.classList.toggle('hidden', !isAdmin);
-        if (els.btnOpenRules) els.btnOpenRules.classList.toggle('inline-flex', isAdmin);
-        if (els.adminOverrideBox) els.adminOverrideBox.classList.toggle('hidden', !isAdmin);
-        if (els.adminBoardActions) els.adminBoardActions.classList.toggle('hidden', !isAdmin);
-        if (els.adminBoardActions) els.adminBoardActions.classList.toggle('flex', isAdmin);
-        if (els.formModeSubtitle) {
-          els.formModeSubtitle.textContent = isAdmin
-            ? 'Modo Administrador · Control completo habilitado'
-            : 'Captura rápida por número de empleado o nombre';
-        }
-        renderFacialReferenceAdminOnly();
-      }
-
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function bindEvents() {
-        window.addEventListener('beforeinstallprompt', (e) => {
-          e.preventDefault();
-          state.deferredInstallPrompt = e;
-          if (els.btnInstallApp) els.btnInstallApp.classList.remove('hidden');
-        });
-
-        if (els.btnInstallApp) {
-          els.btnInstallApp.addEventListener('click', async () => {
-            if (!state.deferredInstallPrompt) return;
-            state.deferredInstallPrompt.prompt();
-            await state.deferredInstallPrompt.userChoice;
-            state.deferredInstallPrompt = null;
-            els.btnInstallApp.classList.add('hidden');
-          });
-        }
-
-        if (els.btnDismissGuide && els.guideBox) {
-          if (localStorage.getItem(STORAGE_KEYS.GUIDE_DISMISSED) === '1') {
-            els.guideBox.classList.add('hidden');
-          }
-          els.btnDismissGuide.addEventListener('click', () => {
-            els.guideBox.classList.add('hidden');
-            localStorage.setItem(STORAGE_KEYS.GUIDE_DISMISSED, '1');
-          });
-        }
-
-        if (els.btnRoleToggle) {
-          els.btnRoleToggle.addEventListener('click', () => {
-            if (state.role === 'admin') {
-              state.role = 'employee';
-              if (els.chkManualOverride) els.chkManualOverride.checked = false;
-              if (els.manualStatusRow) els.manualStatusRow.classList.add('hidden');
-              applyRoleUI();
-              showToast('Modo Elemento activado.', 'info');
-            } else {
-              if (els.inputAdminPin) els.inputAdminPin.value = '';
-              if (els.pinModal) els.pinModal.classList.remove('hidden');
-            }
-          });
-        }
-
-        if (els.btnCancelPin && els.pinModal) {
-          els.btnCancelPin.addEventListener('click', () => els.pinModal.classList.add('hidden'));
-        }
-
-        if (els.btnConfirmPin) {
-          els.btnConfirmPin.addEventListener('click', () => {
-            const entered = (els.inputAdminPin ? els.inputAdminPin.value : '').trim();
-            if (entered === (state.rules.adminPin || '1234')) {
-              state.role = 'admin';
-              if (els.pinModal) els.pinModal.classList.add('hidden');
-              applyRoleUI();
-              showToast('Modo Administrador habilitado.', 'success');
-            } else {
-              showToast('PIN incorrecto.', 'error');
-            }
-          });
-        }
-
-        if (els.btnOpenRules && els.rulesModal) {
-          els.btnOpenRules.addEventListener('click', () => {
-            if (els.ruleEntryTime) els.ruleEntryTime.value = state.rules.entryCutoff || '08:00';
-            if (els.ruleTolerance) els.ruleTolerance.value = state.rules.toleranceMinutes ?? 10;
-            if (els.ruleSupabaseUrl) els.ruleSupabaseUrl.value = state.rules.supabaseUrl || '';
-            if (els.ruleSupabaseKey) els.ruleSupabaseKey.value = state.rules.supabaseAnonKey || '';
-            els.rulesModal.classList.remove('hidden');
-          });
-        }
-
-        if (els.btnCloseRules && els.rulesModal) {
-          els.btnCloseRules.addEventListener('click', () => els.rulesModal.classList.add('hidden'));
-        }
-
-        if (els.btnSaveRules) {
-          els.btnSaveRules.addEventListener('click', async () => {
-            state.rules.entryCutoff = (els.ruleEntryTime && els.ruleEntryTime.value) || '08:00';
-            state.rules.toleranceMinutes = Number(els.ruleTolerance ? els.ruleTolerance.value : 10) || 0;
-            state.rules.supabaseUrl = (els.ruleSupabaseUrl && els.ruleSupabaseUrl.value.trim()) || DEFAULT_RULES.supabaseUrl;
-            state.rules.supabaseAnonKey = (els.ruleSupabaseKey && els.ruleSupabaseKey.value.trim()) || DEFAULT_RULES.supabaseAnonKey;
-            saveRules();
-            if (els.activeRuleSummary) {
-              els.activeRuleSummary.textContent = `Regla activa: Entrada ${state.rules.entryCutoff} · Tolerancia ${state.rules.toleranceMinutes} min`;
-            }
-            if (els.rulesModal) els.rulesModal.classList.add('hidden');
-            showToast('Reglas guardadas.', 'success');
-            await syncCatalogFromSupabase(true);
-          });
-        }
-
-        if (els.btnResetRules) {
-          els.btnResetRules.addEventListener('click', () => {
-            state.rules = { ...DEFAULT_RULES };
-            saveRules();
-            if (els.ruleEntryTime) els.ruleEntryTime.value = state.rules.entryCutoff;
-            if (els.ruleTolerance) els.ruleTolerance.value = state.rules.toleranceMinutes;
-            if (els.ruleSupabaseUrl) els.ruleSupabaseUrl.value = state.rules.supabaseUrl;
-            if (els.ruleSupabaseKey) els.ruleSupabaseKey.value = state.rules.supabaseAnonKey;
-            showToast('Reglas restauradas por defecto.', 'info');
-          });
-        }
-
-        if (els.btnSyncCatalogNow) {
-          els.btnSyncCatalogNow.addEventListener('click', () => syncCatalogFromSupabase(false));
-        }
-
-        if (els.btnSyncFacialPhotos) {
-          els.btnSyncFacialPhotos.addEventListener('click', () => {
-            const emp = findEmployeeByQuery(els.inputEmployeeSearch ? els.inputEmployeeSearch.value : '');
-            if (!emp) {
-              showToast('Selecciona un empleado primero.', 'warn');
-              return;
-            }
-            loadBackgroundFacialReference(emp.number);
-            showToast('Consultando fotografías de referencia...', 'info');
-          });
-        }
-
-        if (els.inputEmployeeSearch) {
-          els.inputEmployeeSearch.addEventListener('input', () => {
-            const val = els.inputEmployeeSearch.value;
-            renderEmployeeDropdown(val);
-            const match = findEmployeeByQuery(val);
-            if (match && String(match.number).toLowerCase() === val.trim().toLowerCase()) {
-              selectEmployee(match);
-            }
-          });
-          els.inputEmployeeSearch.addEventListener('focus', () => {
-            renderEmployeeDropdown(els.inputEmployeeSearch.value);
-          });
-        }
-
-        if (els.btnToggleDropdown) {
-          els.btnToggleDropdown.addEventListener('click', () => {
-            if (!els.employeeDropdown) return;
-            if (els.employeeDropdown.classList.contains('hidden')) {
-              renderEmployeeDropdown(els.inputEmployeeSearch ? els.inputEmployeeSearch.value : '');
-            } else {
-              els.employeeDropdown.classList.add('hidden');
-            }
-          });
-        }
-
-        document.addEventListener('click', (e) => {
-          if (
-            els.employeeDropdown &&
-            !els.employeeDropdown.contains(e.target) &&
-            e.target !== els.inputEmployeeSearch &&
-            e.target !== els.btnToggleDropdown
-          ) {
-            els.employeeDropdown.classList.add('hidden');
-          }
-        });
-
-        if (els.btnMovEntrada && els.btnMovSalida) {
-          els.btnMovEntrada.addEventListener('click', () => {
-            state.movement = 'Entrada';
-            els.btnMovEntrada.className = 'touch-control rounded-xl border-2 border-blue-600 bg-blue-600 text-white font-bold text-sm shadow-sm transition';
-            els.btnMovSalida.className = 'touch-control rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 transition';
-            if (els.btnSubmitText) els.btnSubmitText.textContent = 'Registrar Entrada';
-            updateLiveStatusBadge();
-          });
-          els.btnMovSalida.addEventListener('click', () => {
-            state.movement = 'Salida';
-            els.btnMovSalida.className = 'touch-control rounded-xl border-2 border-blue-600 bg-blue-600 text-white font-bold text-sm shadow-sm transition';
-            els.btnMovEntrada.className = 'touch-control rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 transition';
-            if (els.btnSubmitText) els.btnSubmitText.textContent = 'Registrar Salida';
-            updateLiveStatusBadge();
-          });
-        }
-
-        if (els.chkManualOverride) {
-          els.chkManualOverride.addEventListener('change', () => {
-            const on = els.chkManualOverride.checked && state.role === 'admin';
-            if (els.inputDate) els.inputDate.disabled = !on;
-            if (els.inputTime) els.inputTime.disabled = !on;
-            if (els.manualStatusRow) els.manualStatusRow.classList.toggle('hidden', !on);
-            if (els.clockModeBadge) {
-              els.clockModeBadge.textContent = on ? 'Manual (Admin)' : 'En vivo · Bloqueado';
-            }
-            updateClock();
-          });
-        }
-
-        if (els.selectManualStatus) {
-          els.selectManualStatus.addEventListener('change', updateLiveStatusBadge);
-        }
-
-        if (els.selectMotive) {
-          els.selectMotive.addEventListener('change', () => {
-            if (els.coveredEmpBox) {
-              els.coveredEmpBox.classList.toggle('hidden', els.selectMotive.value !== 'Cubre falta');
-            }
-            updateLiveStatusBadge();
-          });
-        }
-
-        if (els.tabEvidencePhoto && els.tabEvidenceSig) {
-          els.tabEvidencePhoto.addEventListener('click', () => {
-            state.evidenceMode = 'photo';
-            els.tabEvidencePhoto.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs';
-            els.tabEvidenceSig.className = 'px-2.5 py-1 rounded-md text-slate-600';
-            if (els.panelEvidencePhoto) els.panelEvidencePhoto.classList.remove('hidden');
-            if (els.panelEvidenceSig) els.panelEvidenceSig.classList.add('hidden');
-          });
-          els.tabEvidenceSig.addEventListener('click', () => {
-            state.evidenceMode = 'signature';
-            stopCamera();
-            els.tabEvidenceSig.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs';
-            els.tabEvidencePhoto.className = 'px-2.5 py-1 rounded-md text-slate-600';
-            if (els.panelEvidenceSig) els.panelEvidenceSig.classList.remove('hidden');
-            if (els.panelEvidencePhoto) els.panelEvidencePhoto.classList.add('hidden');
-          });
-        }
-
-        if (els.btnEvSubtab1 && els.btnEvSubtab2) {
-          els.btnEvSubtab1.addEventListener('click', () => {
-            els.btnEvSubtab1.className = 'touch-control rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-xs px-3 py-2';
-            els.btnEvSubtab2.className = 'touch-control rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs px-3 py-2';
-            if (els.subpanelPhotoCapture) els.subpanelPhotoCapture.classList.remove('hidden');
-            if (els.subpanelSignatureCapture) els.subpanelSignatureCapture.classList.add('hidden');
-          });
-          els.btnEvSubtab2.addEventListener('click', () => {
-            els.btnEvSubtab2.className = 'touch-control rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-xs px-3 py-2';
-            els.btnEvSubtab1.className = 'touch-control rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs px-3 py-2';
-            if (els.subpanelSignatureCapture) els.subpanelSignatureCapture.classList.remove('hidden');
-            if (els.subpanelPhotoCapture) els.subpanelPhotoCapture.classList.add('hidden');
-          });
-        }
-
-        if (els.btnOpenCamera) {
-          els.btnOpenCamera.addEventListener('click', () => startCamera('user'));
-        }
-        if (els.btnMobileCamera && els.inputCameraFallback) {
-          els.btnMobileCamera.addEventListener('click', () => els.inputCameraFallback.click());
-        }
-        if (els.inputCameraFallback) {
-          els.inputCameraFallback.addEventListener('change', (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => setCapturedPhoto(reader.result);
-            reader.readAsDataURL(file);
-          });
-        }
-        if (els.btnSwitchCamera) {
-          els.btnSwitchCamera.addEventListener('click', () => {
-            startCamera(state.cameraFacing === 'user' ? 'environment' : 'user');
-          });
-        }
-        if (els.btnCloseCamera) {
-          els.btnCloseCamera.addEventListener('click', stopCamera);
-        }
-        if (els.btnCapturePhoto && els.cameraVideo) {
-          els.btnCapturePhoto.addEventListener('click', () => {
-            const w = els.cameraVideo.videoWidth || 640;
-            const h = els.cameraVideo.videoHeight || 480;
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            if (state.cameraFacing === 'user') {
-              ctx.translate(w, 0);
-              ctx.scale(-1, 1);
-            }
-            ctx.drawImage(els.cameraVideo, 0, 0, w, h);
-            setCapturedPhoto(canvas.toDataURL('image/jpeg', 0.85));
-            stopCamera();
-          });
-        }
-        if (els.btnRemovePhoto) {
-          els.btnRemovePhoto.addEventListener('click', () => {
-            state.capturedPhotoDataUrl = null;
-            state.faceSimilarityScore = null;
-            if (els.photoPreviewBox) els.photoPreviewBox.classList.add('hidden');
-          });
-        }
-
-        if (els.btnSubmitAttendance) {
-          els.btnSubmitAttendance.addEventListener('click', () => {
-            const rawEmp = els.inputEmployeeSearch ? els.inputEmployeeSearch.value : '';
-            const emp = findEmployeeByQuery(rawEmp);
-            if (!emp && !rawEmp.trim()) {
-              showToast('Selecciona o escribe tu número de empleado.', 'warn');
-              return;
-            }
-            const empNumber = emp ? emp.number : rawEmp.trim();
-            const empName = emp ? emp.name : `Elemento ${empNumber}`;
-            const dateStr = (els.inputDate && els.inputDate.value) || getNowISO().dateStr;
-            const timeStr = (els.inputTime && els.inputTime.value) || getNowISO().timeStr;
-            const motive = (els.selectMotive && els.selectMotive.value) || 'Titular';
-            const coveredEmp = motive === 'Cubre falta' && els.inputCoveredEmp ? els.inputCoveredEmp.value.trim() : '';
-            if (motive === 'Cubre falta' && !coveredEmp) {
-              showToast('Indica a qué elemento cubres falta.', 'warn');
-              return;
-            }
-
-            const isManual = state.role === 'admin' && els.chkManualOverride && els.chkManualOverride.checked;
-            const status =
-              isManual && els.selectManualStatus
-                ? els.selectManualStatus.value
-                : computeStatus(timeStr.slice(0, 5), motive);
-
-            const newRecord = {
-              id: String(Date.now()),
-              empNumber,
-              empName,
-              movement: state.movement,
-              date: dateStr,
-              time: timeStr,
-              motive,
-              coveredEmp,
-              status,
-              faceScore: state.faceSimilarityScore,
-              hasPhoto: Boolean(state.capturedPhotoDataUrl),
-            };
-
-            state.records.unshift(newRecord);
-            saveRecords();
-            if (els.filterDate) els.filterDate.value = dateStr;
-            renderBoardAndKpis();
-            showToast(`${state.movement} registrada para ${empNumber} (${status}).`, 'success');
-          });
-        }
-
-        if (els.filterDate) els.filterDate.addEventListener('change', renderBoardAndKpis);
-        if (els.filterStatus) els.filterStatus.addEventListener('change', renderBoardAndKpis);
-        if (els.filterSearch) els.filterSearch.addEventListener('input', renderBoardAndKpis);
-        if (els.btnFilterToday) {
-          els.btnFilterToday.addEventListener('click', () => {
-            if (els.filterDate) els.filterDate.value = getNowISO().dateStr;
-            renderBoardAndKpis();
-          });
-        }
-
-        if (els.btnCopySummary) {
-          els.btnCopySummary.addEventListener('click', () => {
-            const d = els.filterDate ? els.filterDate.value : getNowISO().dateStr;
-            const list = state.records.filter((r) => r.date === d);
-            const lines = list.map((r) => `${r.time} | ${r.empNumber} ${r.empName} | ${r.movement} | ${r.status}`);
-            const text = lines.length ? lines.join('\n') : `Sin registros en ${d}`;
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-            showToast('Resumen copiado al portapapeles.', 'success');
-          });
-        }
-
-        if (els.btnExportCsv) {
-          els.btnExportCsv.addEventListener('click', () => {
-            const headers = ['Fecha', 'Hora', 'Numero', 'Nombre', 'Movimiento', 'Motivo', 'CubreA', 'Estatus', 'SimilitudFacial'];
-            const rows = state.records.map((r) =>
-              [r.date, r.time, r.empNumber, r.empName, r.movement, r.motive, r.coveredEmp || '', r.status, r.faceScore || '']
-                .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-                .join(',')
-            );
-            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `asistencia_${getNowISO().dateStr}.csv`;
-            a.click();
-            showToast('CSV descargado.', 'success');
-          });
-        }
-      }
-
-      window.addEventListener('DOMContentLoaded', () => {
-        const today = getNowISO().dateStr;
-        if (els.filterDate) els.filterDate.value = today;
-        if (els.activeRuleSummary) {
-          els.activeRuleSummary.textContent = `Regla activa: Entrada ${state.rules.entryCutoff} · Tolerancia ${state.rules.toleranceMinutes} min`;
-        }
-        setupSignaturePad(document.getElementById('signature-canvas'), document.getElementById('btn-clear-signature'));
-        setupSignaturePad(
-          document.getElementById('signature-canvas-main'),
-          document.getElementById('btn-clear-signature-main')
-        );
-        renderCatalogCountAndDatalist();
-        applyRoleUI();
-        updateClock();
-        setInterval(updateClock, 1000);
-        renderBoardAndKpis();
-        bindEvents();
-        syncCatalogFromSupabase(true);
-      });
-    })();
-  </script>
+</footer>
+
+<script src="js/config.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const n = +$('c1').value || 0, m = +$('c2').value || 0, c = +$('c3').value || 0, r = (+$('c4').value || 0) / 100;
+    const h = n * m * 30 / 60 * r;
+    $('rh').textContent = h.toLocaleString('es-MX', { maximumFractionDigits: 0 });
+    $('rm').textContent = '$' + (h * c).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+  }
+  ['c1', 'c2', 'c3', 'c4'].forEach(i => $(i).addEventListener('input', calc)); calc();
+  $('lead').addEventListener('submit', e => {
+    e.preventDefault();
+    const mods = [...document.querySelectorAll('#mods input:checked')].map(i => i.value).join(', ') || '(sin selección)';
+    const body = `Nombre: ${$('l1').value}\nEmpresa: ${$('l2').value}\nContacto: ${$('l3').value}\nAlcance: ${$('l4').value}\nMódulos de interés: ${mods}`;
+    location.href = 'mailto:' + window.AEGIS.correo + '?subject=' + encodeURIComponent('Solicitud de demo AEGIS PCG') + '&body=' + encodeURIComponent(body);
+  });
+</script>
 </body>
 </html>
